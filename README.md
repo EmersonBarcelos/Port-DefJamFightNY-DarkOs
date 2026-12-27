@@ -1,180 +1,209 @@
-<p align="center">
-  <img src="assets/defjam_logo.png" alt="Def Jam: Fight for NY" width="720">
-</p>
+# Def Jam: Fight for NY — Port para R36S / R36S Port
 
-<h1 align="center">defjam-sw</h1>
+**[Português (Brasil)](#português-brasil) · [English](#english)**
 
-<p align="center">
-  <b>Def Jam: Fight for NY</b> (Xbox, 2004) on the <b>Nintendo Switch</b> and Linux,<br>
-  statically recompiled from the original Xbox executable — no emulator.
-</p>
+---
 
-<p align="center">
-  <a href="https://r-drg.github.io/defjam-sw-installer/"><b>Installer</b></a> ·
-  <a href="https://github.com/R-drg/defjam-sw/releases"><b>Releases</b></a> ·
-  <a href="#credits"><b>Credits</b></a>
-</p>
+## Português (Brasil)
 
-The Xbox game's code is lifted instruction by instruction to C and built as a native program, with a runtime that
-stands in for the Xbox kernel, its GPU (NV2A), its audio processor and its USB controllers. It follows
-**[nfsu2-sw](https://github.com/antoxa2584x/nfsu2-sw)** by Anton Artemov, the Need for Speed: Underground 2 port this
-one is built from, and the **[xboxrecomp](https://github.com/sp00nznet/xboxrecomp)** toolkit.
+Port de **Def Jam: Fight for NY** (Xbox clássico, 2004) para o **R36S** rodando **dArkOSen**, via **recompilação estática**: o executável do Xbox é traduzido para C e compilado para ARM64 nativo. Sem emulador, sem Wine — o jogo roda direto no processador do aparelho, com renderização em OpenGL ES 3.0 no driver libmali e controles mapeados por rótulo, como no controle original do Xbox.
 
-> [!IMPORTANT]
-> **No game data is included.** You need your own copy of *Def Jam: Fight for NY* for the original Xbox
-> (**USA** release, title ID `45410049`).
+> ⚠️ **Este repositório não contém nenhum arquivo do jogo, nem binário pronto.** Você precisa do dump do seu próprio disco original de Xbox e compila o binário você mesmo, a partir do seu `default.xbe`. O código gerado (`gen/`) e o binário resultante contêm o código do jogo traduzido: são só para o seu aparelho e **não devem ser redistribuídos**.
 
-## What works
+### Sobre o jogo
 
-- Boot, the EA / THX logos and the intro movie, with sound
-- The whole front end: user IDs and saves, options, Battle and Story menus
-- **Battle**: One on One, Team and **Free for All with four fighters**, full matches with combos, Blazin' moves and the
-  crowd
-- **Story**: creating your fighter with the Sketch Artist (mugshot included), cutscenes, the crib, the map, the shops
-  and the fights so far tested
-- 60 fps in fights on the Switch; 4:3 picture as on the Xbox (16:9 stretch optional)
+Nova York, guerra de gangues pelo controle da cidade. Depois de salvar D-Mob da prisão, você entra para a crew dele e sobe no circuito de lutas de rua para tomar os clubes e territórios do rival Crow. É um jogo de luta corpo a corpo com o sistema de grappling da AKI: socos, chutes, agarrões, uso do cenário e da multidão, blazin' moves e um elenco enorme de artistas do hip-hop da época, com criação de personagem e modo história completo.
 
-Not everything has been played through. Report what breaks with the log (see [Problems](#problems)).
+### O que foi feito neste port
 
-## Installing on the Switch
+Base: [R-drg/defjam-sw](https://github.com/R-drg/defjam-sw) (MIT), sobre o [xboxrecomp](https://github.com/sp00nznet/xboxrecomp) (MIT, com partes LGPL-2.1 do xemu). O trabalho específico para o R36S, resumido em `r36s.patch`:
 
-You need a Switch running custom firmware (Atmosphère) with the Homebrew Menu, and your own copy of the game: the
-disc image (`.iso`, a full dump or an xiso) or the extracted disc (the folder with `default.xbe`).
+- **Renderer adaptado de OpenGL 3.3 para OpenGL ES 3.0** (libmali/KMSDRM), incluindo correção de upload de texturas BGRA, atributo de cor de vértice D3DCOLOR, alpha dos vídeos de abertura e clamp de textura.
+- **Input completo no aparelho**: controle embutido mapeado por rótulo, com fallback lendo o kernel direto (evdev) e **saída segurando SELECT+START**, que funciona em qualquer tela, inclusive nos vídeos.
+- **Otimizações medidas em aparelho real**, uma de cada vez, sempre comparando no mesmo mapa: escala de render 0,75, afinidade de threads (jogo, executor e GPU em núcleos separados), texturas grandes em metade do tamanho, uniforms em chamada única, present nearest e instrumentação `[perf]` no log. Sem frameskip e sem corte de sombras — os dois foram testados e rejeitados.
+- **Launcher PortMaster para dArkOSen** em `portmaster/`, com log desde o início e detecção dos dados do jogo direto ou aninhados.
+- Correção do layout de memória do Xbox para kernels estritos, que também permitiu rodar no ArchR/ArcherOS — testado sem ganho de performance contra o dArkOSen, que segue o alvo principal.
 
-1. Open the **[installer](https://r-drg.github.io/defjam-sw-installer/)** in Chrome, Edge or Firefox on a computer.
-   Choose your disc image or game folder. It checks that it is the supported release and saves
-   **`defjam-sw.zip`**. Everything happens in your browser; your game files are never uploaded.
-2. Extract the zip into the **`switch`** folder of your SD card. You get:
+### Performance honesta
+
+Na luta, no mesmo mapa de teste: **15–20 fps** (menus perto de 60 fps). Jogável, com imagem correta, aberturas e vídeos funcionando, mas longe dos 30 fps — o teto é o RK3326. Não há promessa de fluidez de Xbox aqui.
+
+### Requisitos
+
+- R36S com **dArkOSen** (kernel 4.4, libmali/KMSDRM) e PortMaster. Nenhuma troca de driver é necessária.
+- O dump do **seu disco original USA (NTSC-U)**, title ID `45410049`. Outras regiões não funcionam. O `default.xbe` esperado tem 3.284.992 bytes, SHA-256 `31cc0d11f7c656b1a6f337fdf7d9bbaac9df11c324a2fb881f7eb639d4be00c2`.
+- Um PC Linux para compilar: clang/LLD, CMake, Python 3 com capstone e um sysroot aarch64 (Debian Trixie arm64) com SDL2.
+
+### Build (a partir do seu `default.xbe`)
+
+1. Se o seu dump está em ISO, extraia com o [extract-xiso](https://github.com/XboxDev/extract-xiso): `extract-xiso -s -d defjam defjam.iso`. Guarde a pasta extraída (~3 GB) — ela vai para o cartão depois.
+2. Compile:
+
+   ```sh
+   mkdir -p game && cp /caminho/do/seu/default.xbe game/
+   python3 -m venv .venv && .venv/bin/pip install capstone
+   tools/regen.sh            # gera gen/ a partir do SEU default.xbe
+   cmake -B build -DCMAKE_TOOLCHAIN_FILE=toolchain-r36s.cmake -DCMAKE_BUILD_TYPE=Release
+   cmake --build build -j2   # gera build/defjam_recomp
+   ```
+
+   Ajuste os caminhos do sysroot em `toolchain-r36s.cmake` para a sua máquina.
+
+### Instalação no R36S
+
+1. Copie `portmaster/Def Jam Fight for NY.sh` para a pasta `ports/` do cartão EASYROMS (`/roms/ports` no SD1 ou `/roms2/ports` no SD2).
+2. Crie `ports/defjam/` e coloque dentro o seu `defjam_recomp` compilado, o `portmaster/port.json` e a pasta `licenses/`.
+3. Copie o **conteúdo** do seu dump extraído para `ports/defjam/game/`:
 
    ```
-   sdmc:/switch/defjamx/
-   ├── defjamx.nro         the game
-   ├── defjamx_env.txt     settings (all optional)
-   ├── LICENSES.txt
-   └── game/               your disc's files (default.xbe, assets/, audio/, movies/, ...)
+   ports/defjam/game/
+   ├── default.xbe
+   ├── assets/
+   ├── audio/
+   └── movies/
    ```
-3. On the Switch, hold **R** while starting any installed game to open the Homebrew Menu in **title takeover** mode,
-   and start **Def Jam: Fight for NY**. Applet mode (the Album) does not have enough memory.
 
-Saves go to `sdmc:/switch/defjamx/game/UDATA/`.
+   Se copiar a pasta do dump inteira para dentro de `game/` (um nível a mais), o launcher também encontra os arquivos.
+4. No aparelho, abra **Ports › Def Jam: Fight for NY**.
 
-<details>
-<summary>Installing by hand</summary>
+> **Atualizações:** nunca extraia um pacote novo por cima da instalação existente. Troque apenas os arquivos indicados nas notas da versão, para preservar `defjam/game/` e suas configurações.
 
-Download `defjamx.nro`, `defjamx_env.txt` and `LICENSES.txt` from the
-[latest release](https://github.com/R-drg/defjam-sw/releases/latest) into `sdmc:/switch/defjamx/`, and copy every
-file of the disc into `sdmc:/switch/defjamx/game/` (an xiso can be unpacked with
-`python -m tools.xiso unpack` from `xboxrecomp/`, or extract-xiso). Copy with a card reader if you can: some MTP
-tools skip folders without saying so.
-</details>
+### Controles
 
-## Controls
+O controle embutido é mapeado por rótulo, como no Xbox original — as ações dentro do jogo são as do próprio jogo:
 
-Buttons map by label: Switch **A/B/X/Y** are Xbox **A/B/X/Y**, **L/R** are the Xbox **White/Black** buttons,
-**ZL/ZR** the triggers, **+** is Start and **−** is Back. Two controllers are players 1 and 2; the other fighters
-in a Free for All are played by the game.
-
-On Linux any SDL controller works, and the keyboard is player 1 without one: arrows (D-pad), Enter (Start), Backspace
-or Esc (Back), Z / X / A / S (A / B / X / Y), Q / E (White / Black), 1 / 3 (triggers), numpad 8/4/2/6 (left stick),
-I / J / K / L (right stick).
-
-## Settings
-
-`defjamx_env.txt`, next to the NRO, holds one `KEY=VALUE` per line. The file in the release lists them all,
-commented out; the defaults are what the release was tested with. The useful ones:
-
-| Setting | Effect |
+| Botão | Equivalente no Xbox |
 |---|---|
-| `DEFJAM_CPU_MHZ=1785`, `DEFJAM_GPU_MHZ=768`, `DEFJAM_MEM_MHZ=1600` | Raise the clocks while the game runs (smoother busy scenes, more heat and battery). |
-| `RECOMP_WIDESCREEN=1` | Stretch the 4:3 picture to 16:9. |
-| `RECOMP_GL_SCALE=1.5` | Render above the original 640×480 (costs GPU time). |
-| `RECOMP_AUDIO_VOLUME=0..100` | Master volume. |
-| `DEFJAM_GAME_DIR=...` | Game files somewhere other than `game/`. |
+| Analógico esquerdo | Analógico esquerdo — mover o lutador / navegar |
+| Analógico direito | Analógico direito |
+| D-pad | D-pad — provocar / navegar |
+| **A** | A |
+| **B** | B |
+| **X** | X |
+| **Y** | Y |
+| **L1** | Black |
+| **R1** | White |
+| **L2 / R2** | Gatilhos esquerdo / direito |
+| **L3 / R3** | Clique dos analógicos |
+| **SELECT** | Back |
+| **START** | Start — pausa / pular vídeos |
+| **SELECT + START** (segurado ~0,5 s) | Sair do jogo (reserva: L1 + R1 + START) |
 
-## Problems
+### Observações
 
-The game writes `sdmc:/switch/defjamx/defjamx_log.txt`. Attach it to an
-[issue](https://github.com/R-drg/defjam-sw/issues) with what you were doing; `RECOMP_QUIET=0` in the settings makes it
-more detailed, `RECOMP_NX_PROFILE=1` adds a profile (`prof.bin`) for slowdowns.
+- A primeira abertura pode demorar um pouco mais (compilação de shaders); compare performance a partir da segunda luta.
+- Ajustes finos ficam no launcher (`Def Jam Fight for NY.sh`): por exemplo, `RECOMP_GL_SCALE=0.5` renderiza mais leve com imagem mais suave, e `RECOMP_GL_TEX_HALF=0` volta as texturas ao tamanho cheio.
+- Projeto de fã, sem fins lucrativos e sem afiliação com EA, AKI Corporation, Def Jam Recordings ou Microsoft. Use apenas com o seu dump legítimo.
 
-## Building from source
+### Se não abrir
 
-<details>
-<summary>Linux and Nintendo Switch</summary>
+Confira o arquivo `ports/defjam/defjam.log` — ele registra a versão do pacote, a assinatura do binário, o driver detectado, os dados do jogo encontrados, o controle e as medições `[perf]`. Ao reportar um problema, anexe esse log.
 
-**0. Extract your disc** (Python 3 with capstone):
+### Créditos e licença
 
-```sh
-python3 -m venv .venv && .venv/bin/pip install capstone
-cd xboxrecomp && ../.venv/bin/python -m tools.xiso unpack "/path/to/Def Jam - Fight for NY (USA).iso" -o ../game && cd ..
-```
+- Base: [R-drg/defjam-sw](https://github.com/R-drg/defjam-sw) e [xboxrecomp](https://github.com/sp00nznet/xboxrecomp), licença MIT, com partes LGPL-2.1 do xemu — textos completos em `LICENSE`, `NOTICE.md` e `licenses/`. Obrigado a todos os autores!
+- Port para o R36S por **JayWarp**.
+- Def Jam: Fight for NY é © 2004 Electronic Arts. Este é um projeto de fã, sem afiliação com os detentores dos direitos.
 
-**1. Lift the executable to C** (`gen/`, about two minutes; never commit it):
+---
 
-```sh
-tools/regen.sh                 # game/default.xbe -> gen/
-LIFT_ONLY=1 tools/regen.sh     # after editing src/recomp_manual.c
-```
+## English
 
-**2a. Linux** (OpenGL; `-DDEFJAM_VULKAN=ON` for Vulkan):
+A port of **Def Jam: Fight for NY** (original Xbox, 2004) for the **R36S** running **dArkOSen**, via **static recompilation**: the Xbox executable is lifted to C and compiled as native ARM64. No emulator, no Wine — the game runs directly on the handheld's CPU, rendering with OpenGL ES 3.0 on the libmali driver, with controls mapped by label as on the original Xbox pad.
 
-```sh
-sudo apt install cmake ninja-build pkg-config libsdl2-dev libgl-dev libepoxy-dev libssl-dev
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-build/defjam_recomp            # reads ./game, or DEFJAM_GAME_DIR
-```
+> ⚠️ **This repository contains no game files and no ready-made binary.** You need a dump of your own original Xbox disc and you build the binary yourself from your `default.xbe`. The generated code (`gen/`) and the resulting binary contain the translated game code: they are for your device only and **must not be redistributed**.
 
-**2b. Nintendo Switch** — with [devkitPro](https://devkitpro.org/wiki/Getting_Started) (`switch-dev switch-sdl2
-switch-mesa`), or in its Docker image:
+### About the game
 
-```sh
-switch/build.sh                                  # stages switch_sd/switch/defjamx/ with your game
-DOCKER=1 tools/release.sh                        # or: the release files in dist/, built in devkitpro/devkita64
-```
-</details>
+New York City, a gang war for control of the streets. After springing D-Mob from prison, you join his crew and fight your way up the street-fighting circuit to take clubs and territory from the rival Crow. It's a brawler built on AKI's grappling system: strikes, kicks, grapples, using the environment and the crowd, blazin' moves, and a huge roster of hip-hop artists of the era, with character creation and a full story mode.
 
-## How it was made
+### What was done for this port
 
-`CLAUDE.md` is the engineering log: every fix, what broke and why, and the debugging switches. In short: the PTIMER
-alarm the game's input clock runs on, the NV2A viewport constants, realistic memory statistics, a translator fix for
-CPU flags at control-flow joins, the Sketch Artist's render target, palette texture caching for four-fighter matches,
-and the Switch's lack of memory aliasing.
+Based on [R-drg/defjam-sw](https://github.com/R-drg/defjam-sw) (MIT), on top of [xboxrecomp](https://github.com/sp00nznet/xboxrecomp) (MIT, with LGPL-2.1 parts from xemu). The R36S-specific work, summarised in `r36s.patch`:
 
-| Path | What |
+- **Renderer adapted from OpenGL 3.3 to OpenGL ES 3.0** (libmali/KMSDRM), including BGRA texture upload, D3DCOLOR vertex colour attribute, movie alpha, and texture clamp fixes.
+- **Full on-device input**: built-in pad mapped by label, with a fallback reading the kernel directly (evdev) and **hold SELECT+START to exit**, working on every screen including the movies.
+- **Optimisations measured on real hardware**, one at a time, always compared on the same map: 0.75 render scale, thread affinity (game, executor and GPU on separate cores), half-size large textures, single-call uniforms, nearest present, and `[perf]` instrumentation in the log. No frameskip and no shadow removal — both were tested and rejected.
+- **dArkOSen PortMaster launcher** in `portmaster/`, logging from the start and detecting game data placed directly or nested.
+- Xbox memory-layout fix for strict kernels, which also let it run on ArchR/ArcherOS — tested with no performance gain over dArkOSen, which remains the main target.
+
+### Honest performance
+
+In a fight, on the same test map: **15–20 fps** (menus near 60 fps). Playable, with correct visuals, intros and movies working, but far from 30 fps — the RK3326 is the ceiling. No Xbox-level smoothness is promised here.
+
+### Requirements
+
+- R36S running **dArkOSen** (kernel 4.4, libmali/KMSDRM) with PortMaster. No driver switch required.
+- A dump of **your own USA (NTSC-U) disc**, title ID `45410049`. Other regions do not work. The expected `default.xbe` is 3,284,992 bytes, SHA-256 `31cc0d11f7c656b1a6f337fdf7d9bbaac9df11c324a2fb881f7eb639d4be00c2`.
+- A Linux PC to build: clang/LLD, CMake, Python 3 with capstone, and an aarch64 sysroot (Debian Trixie arm64) with SDL2.
+
+### Build (from your `default.xbe`)
+
+1. If your dump is an ISO, extract it with [extract-xiso](https://github.com/XboxDev/extract-xiso): `extract-xiso -s -d defjam defjam.iso`. Keep the extracted folder (~3 GB) — it goes on the card later.
+2. Build:
+
+   ```sh
+   mkdir -p game && cp /path/to/your/default.xbe game/
+   python3 -m venv .venv && .venv/bin/pip install capstone
+   tools/regen.sh            # generates gen/ from YOUR default.xbe
+   cmake -B build -DCMAKE_TOOLCHAIN_FILE=toolchain-r36s.cmake -DCMAKE_BUILD_TYPE=Release
+   cmake --build build -j2   # produces build/defjam_recomp
+   ```
+
+   Adjust the sysroot paths in `toolchain-r36s.cmake` for your machine.
+
+### Installation on the R36S
+
+1. Copy `portmaster/Def Jam Fight for NY.sh` into the `ports/` folder of the EASYROMS card (`/roms/ports` on SD1 or `/roms2/ports` on SD2).
+2. Create `ports/defjam/` and put your compiled `defjam_recomp`, `portmaster/port.json`, and the `licenses/` folder inside.
+3. Copy the **contents** of your extracted dump into `ports/defjam/game/`:
+
+   ```
+   ports/defjam/game/
+   ├── default.xbe
+   ├── assets/
+   ├── audio/
+   └── movies/
+   ```
+
+   If you copy the whole dump folder into `game/` (one level deeper), the launcher will still find the files.
+4. On the device, open **Ports › Def Jam: Fight for NY**.
+
+> **Updating:** never extract a new package over an existing install. Replace only the files named in the release notes, so `defjam/game/` and your settings are preserved.
+
+### Controls
+
+The built-in pad is mapped by label, as on the original Xbox — in-game actions are the game's own:
+
+| Button | Xbox equivalent |
 |---|---|
-| `src/main.c` | boot and runtime defaults (USB ports, APU, renderer) |
-| `src/recomp_manual.c` | hand-written replacements for lifted functions |
-| `src/switch_nx.c` | Switch layer: log, settings file, clocks, loading screen, profiler |
-| `config/seed_functions.json` | entry points the static analysis cannot see |
-| `xboxrecomp/` | the toolkit, vendored with nfsu2-sw's and this port's changes |
-| `switch/` | Switch build script, settings template, licences shipped with the NRO |
-| `tools/` | lifting, release, profiling and debugging tools |
+| Left stick | Left stick — move your fighter / navigate |
+| Right stick | Right stick |
+| D-pad | D-pad — taunt / navigate |
+| **A** | A |
+| **B** | B |
+| **X** | X |
+| **Y** | Y |
+| **L1** | Black |
+| **R1** | White |
+| **L2 / R2** | Left / right triggers |
+| **L3 / R3** | Stick clicks |
+| **SELECT** | Back |
+| **START** | Start — pause / skip movies |
+| **SELECT + START** (held ~0.5 s) | Exit the game (fallback: L1 + R1 + START) |
 
-## Credits
+### Notes
 
-- **[nfsu2-sw](https://github.com/antoxa2584x/nfsu2-sw)** by **Anton Artemov
-  ([@antoxa2584x](https://github.com/antoxa2584x))** — the port this one is modelled on and built from: the NV2A
-  executor, the OpenGL and Vulkan renderers, the Switch platform layer, the audio and input paths, and the notes
-  that made this port possible. Thank you.
-- **[xboxrecomp](https://github.com/sp00nznet/xboxrecomp)** by **Ned Heller
-  ([@sp00nznet](https://github.com/sp00nznet))** and its [contributors](xboxrecomp/CONTRIBUTORS.md) — the
-  recompilation toolkit and Xbox runtime.
-- **[xemu](https://github.com/xemu-project/xemu)** — the MCPX APU code and NV2A register definitions used by
-  xboxrecomp (espes, Jannik Vogel, Matt Borgerson; LGPL-2.1).
-- **StevensND** — [nfsmw-nx-installer](https://github.com/StevensND/nfsmw-nx-installer), the installer the
-  [defjam-sw installer](https://github.com/R-drg/defjam-sw-installer) is adapted from.
-- **[switchbrew](https://github.com/switchbrew/libnx)** and **[devkitPro](https://devkitpro.org)** — libnx and the
-  toolchain; **[SDL](https://www.libsdl.org)** and **[Mesa](https://www.mesa3d.org)** for the Switch.
-- Port by **Rodrigo Ferreira ([@R-drg](https://github.com/R-drg))**.
+- The first launch may take a little longer (shader compilation); compare performance from the second fight on.
+- Fine-tuning lives in the launcher (`Def Jam Fight for NY.sh`): for example, `RECOMP_GL_SCALE=0.5` renders lighter with a softer image, and `RECOMP_GL_TEX_HALF=0` restores full-size textures.
+- Non-profit fan project, not affiliated with EA, AKI Corporation, Def Jam Recordings, or Microsoft. Use it only with your own legitimate dump.
 
-Details and licences: [NOTICE.md](NOTICE.md).
+### If it doesn't start
 
-## Licence
+Check `ports/defjam/defjam.log` — it records the package version, binary signature, detected driver, game data found, controller, and `[perf]` measurements. Please attach that log when reporting an issue.
 
-This repository's code is MIT ([LICENSE](LICENSE)); `xboxrecomp/` is MIT with LGPL-2.1 parts listed in
-`xboxrecomp/NOTICE`.
+### Credits and license
 
-<sub>*Def Jam: Fight for NY* © 2004 Electronic Arts Inc., developed by AKI Corporation. This is an unofficial fan
-project, not affiliated with or endorsed by Electronic Arts, AKI Corporation, Def Jam Recordings, Microsoft or
-Nintendo. It contains no game data; you need your own copy of the game.</sub>
+- Base: [R-drg/defjam-sw](https://github.com/R-drg/defjam-sw) and [xboxrecomp](https://github.com/sp00nznet/xboxrecomp), MIT license, with LGPL-2.1 parts from xemu — full texts in `LICENSE`, `NOTICE.md`, and `licenses/`. Thank you to all the authors!
+- R36S port by **JayWarp**.
+- Def Jam: Fight for NY is © 2004 Electronic Arts. This is a fan project, not affiliated with the rights holders.
